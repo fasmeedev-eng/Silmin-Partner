@@ -52,15 +52,7 @@ export function SiteFooter() {
                 <span className="text-body text-white">จันทร์–เสาร์ 09:30–19:30</span>
               </li>
 
-              <li>
-                <a
-                  href="mailto:partner@silmin.co.th"
-                  className="inline-flex items-center gap-2.5 text-body font-medium text-white transition-colors hover:text-gold"
-                >
-                  <Mail aria-hidden className="size-4 shrink-0 text-gold" strokeWidth={1.9} />
-                  partner@silmin.co.th
-                </a>
-              </li>
+
             </ul>
           </div>
 
