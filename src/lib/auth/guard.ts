@@ -52,8 +52,13 @@ export async function guardRole(allowed: readonly Role[]): Promise<GuardResult> 
 }
 
 /**
- * "พาร์ทเนอร์" ในที่นี้ไม่ใช่บทบาท (role) แต่คือร้านที่มีใบสมัครถึงสถานะ ActivePartner แล้ว
- * (สาขาไหนก็ได้ — ดู hasActivePartnerApplication) admin เห็น/ทดสอบได้เสมอเหมือนจุดอื่นในระบบ
+ * ผู้ใช้คนนี้มีสิทธิ์เข้าถึงพื้นที่พาร์ทเนอร์หรือไม่
+ *
+ * เข้าได้ 3 กรณี:
+ *   1. บทบาทถูกตั้งเป็น "partner" โดยแอดมินโดยตรง (ไม่ต้องยื่นใบสมัครตามขั้นตอน)
+ *   2. มีใบสมัครที่ผ่านตามขั้นตอนจนถึงสถานะ ActivePartner แล้ว (ดู hasActivePartnerApplication)
+ *   3. เป็น admin (เห็น/ทดสอบได้เสมอเหมือนจุดอื่นในระบบ)
+ *
  * ใช้ทั้งเปิด/ปิดปุ่มบน navbar (isActivePartnerUser) และกันหน้า /partner/* (guardPartnerAccess)
  */
 export async function isActivePartnerUser(
@@ -61,7 +66,7 @@ export async function isActivePartnerUser(
   role: Role | undefined,
 ): Promise<boolean> {
   if (!userId) return false;
-  if (role === "admin") return true;
+  if (role === "admin" || role === "partner") return true;
   return hasActivePartnerApplication(userId);
 }
 

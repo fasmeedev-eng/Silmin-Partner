@@ -33,7 +33,9 @@ export default async function AdminUsersPage() {
         <p className="mt-5 max-w-[66ch] text-lead text-ink-80">
           ทุกคนที่เข้าสู่ระบบด้วย Google จะถูกสร้างเป็น{" "}
           <span className="font-semibold text-ink">ลูกค้า</span> โดยอัตโนมัติ
-          การยกระดับเป็นพนักงานหรือแอดมินต้องทำที่นี่ และทุกการเปลี่ยนแปลงถูกบันทึกไว้
+          แอดมินสามารถปรับสถานะลูกค้าให้เป็น{" "}
+          <span className="font-semibold text-ink">พาร์ทเนอร์</span>{" "}
+          ได้ทันทีโดยไม่ต้องสมัครตามขั้นตอน หรือยกระดับเป็นพนักงานและแอดมินได้ที่นี่
         </p>
 
         <ul className="mt-8 space-y-3">

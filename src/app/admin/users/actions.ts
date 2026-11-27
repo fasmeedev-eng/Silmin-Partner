@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { guardRole, ROLE_LABELS } from "@/lib/auth/guard";
+import { guardRole, ROLE_LABELS, ROLES } from "@/lib/auth/guard";
 import { writeAdminAudit } from "@/lib/db/audit";
 import {
   countActiveAdmins,
@@ -15,8 +15,6 @@ export interface AdminResult {
   ok: boolean;
   message?: string;
 }
-
-const ROLES: Role[] = ["customer", "employee", "admin"];
 
 /** หน้าจัดการผู้ใช้เปิดให้ admin เท่านั้น — employee เข้าหลังบ้านได้แต่แก้สิทธิ์ใครไม่ได้ */
 async function requireAdmin() {

@@ -10,7 +10,7 @@ import { MongoClient } from "mongodb";
 import fs from "node:fs";
 import path from "node:path";
 
-const ROLES = ["customer", "employee", "admin"];
+const ROLES = ["customer", "partner", "employee", "admin"];
 
 function env(key) {
   for (const file of [".env.local", ".env"]) {

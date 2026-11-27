@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, FileText, Paperclip, Plus } from "lucide-react";
+import { ArrowRight, Calculator, FileText, Paperclip, Plus, Tags } from "lucide-react";
 import { auth } from "@/auth";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -86,24 +86,50 @@ export default async function MyApplicationsPage() {
           ) : null}
 
           {applications.length === 0 ? (
-            <section className="mt-10 rounded-card bg-canvas p-10 text-center shadow-soft ring-1 ring-hairline/70">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-pearl">
-                <FileText aria-hidden className="size-7 text-ink-48" strokeWidth={1.6} />
-              </span>
-              <h2 className="mt-5 text-lead font-semibold">ยังไม่มีใบสมัครที่ส่งแล้ว</h2>
-              <p className="mx-auto mt-2.5 max-w-[46ch] text-caption leading-[1.7] text-ink-80">
-                กรอกใบสมัครใช้เวลา 2–3 นาที ไม่มีค่าสมัคร
-                ทีมงานตรวจสอบและติดต่อกลับภายใน 3 วันทำการ
-              </p>
-              {draft ? null : (
-                <div className="mt-7 flex justify-center">
-                  <CtaButton href="/apply" variant="brand">
-                    เริ่มกรอกใบสมัคร
-                    <ArrowRight aria-hidden className="size-[18px]" />
+            isActivePartner ? (
+              <section className="mt-10 rounded-card bg-canvas p-8 shadow-soft ring-1 ring-hairline/70 sm:p-10">
+                <span
+                  className={`inline-flex min-h-[30px] items-center rounded-full px-3.5 text-fine font-semibold ${statusChipClass("ActivePartner")}`}
+                >
+                  {STATUS_META.ActivePartner.label}
+                </span>
+                <h2 className="mt-4 text-lead font-semibold">
+                  บัญชีของคุณได้รับสิทธิ์พาร์ทเนอร์แล้ว
+                </h2>
+                <p className="mt-2 max-w-[56ch] text-caption leading-[1.7] text-ink-80">
+                  คุณสามารถเข้าดูตารางสินค้าราคาจัดและใช้เครื่องคำนวณผ่อนมือถือเพื่อแนะนำลูกค้าหน้าร้านได้ทันทีโดยไม่ต้องยื่นใบสมัคร
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <CtaButton href="/partner/products" variant="brand">
+                    <Tags aria-hidden className="size-[18px]" />
+                    ดูสินค้าราคาจัด
+                  </CtaButton>
+                  <CtaButton href="/partner/calculator" variant="brand-outline">
+                    <Calculator aria-hidden className="size-[18px]" />
+                    คำนวณผ่อนมือถือ
                   </CtaButton>
                 </div>
-              )}
-            </section>
+              </section>
+            ) : (
+              <section className="mt-10 rounded-card bg-canvas p-10 text-center shadow-soft ring-1 ring-hairline/70">
+                <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-pearl">
+                  <FileText aria-hidden className="size-7 text-ink-48" strokeWidth={1.6} />
+                </span>
+                <h2 className="mt-5 text-lead font-semibold">ยังไม่มีใบสมัครที่ส่งแล้ว</h2>
+                <p className="mx-auto mt-2.5 max-w-[46ch] text-caption leading-[1.7] text-ink-80">
+                  กรอกใบสมัครใช้เวลา 2–3 นาที ไม่มีค่าสมัคร
+                  ทีมงานตรวจสอบและติดต่อกลับภายใน 3 วันทำการ
+                </p>
+                {draft ? null : (
+                  <div className="mt-7 flex justify-center">
+                    <CtaButton href="/apply" variant="brand">
+                      เริ่มกรอกใบสมัคร
+                      <ArrowRight aria-hidden className="size-[18px]" />
+                    </CtaButton>
+                  </div>
+                )}
+              </section>
+            )
           ) : (
             <ul className="mt-10 space-y-4">
               {applications.map((application) => {

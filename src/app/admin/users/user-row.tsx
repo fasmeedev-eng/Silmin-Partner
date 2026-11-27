@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, TriangleAlert, User, UserCog, type LucideIcon } from "lucide-react";
+import { ShieldCheck, Store, TriangleAlert, User, UserCog, type LucideIcon } from "lucide-react";
 import { ROLE_LABELS, ROLES, type Role } from "@/lib/auth/roles";
 import { changeRoleAction, toggleActiveAction } from "./actions";
 
@@ -15,13 +15,16 @@ const thaiDate = new Intl.DateTimeFormat("th-TH", {
 /** อธิบายว่าแต่ละบทบาททำอะไรได้ ในหน้ายืนยัน — ชื่อบทบาทเปล่า ๆ ไม่พอให้ตัดสินใจ */
 const ROLE_EFFECT: Record<Role, string> = {
   customer: "เห็นเฉพาะใบสมัครของตัวเอง เข้าระบบหลังบ้านไม่ได้",
+  partner:
+    "เป็นพาร์ทเนอร์ทันทีโดยไม่ต้องสมัครตามขั้นตอน เข้าใช้งานหน้าสินค้าราคาจัดและคำนวณผ่อนมือถือได้เหมือนพาร์ทเนอร์อื่น ๆ (เข้าหลังบ้านไม่ได้)",
   employee: "เข้าหลังบ้านได้ ดูใบสมัครทุกใบ ทำได้ตามสิทธิ์ที่ตั้งไว้ในหน้าสิทธิ์พนักงาน",
   admin: "ทำได้ทุกอย่าง รวมถึงแก้บทบาทและสิทธิ์ของคนอื่น",
 };
 
-/** ไอคอนต่อบทบาท ช่วยกวาดหาแอดมิน/พนักงานในลิสต์ยาว ๆ ได้โดยไม่ต้องอ่านทุกแถว */
+/** ไอคอนต่อบทบาท ช่วยกวาดหาแอดมิน/พนักงาน/พาร์ทเนอร์ในลิสต์ยาว ๆ ได้โดยไม่ต้องอ่านทุกแถว */
 const ROLE_ICONS: Record<Role, LucideIcon> = {
   customer: User,
+  partner: Store,
   employee: UserCog,
   admin: ShieldCheck,
 };
