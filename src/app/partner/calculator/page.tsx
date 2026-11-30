@@ -25,9 +25,20 @@ const TRUST_ITEMS = [
   },
 ] as const;
 
-export default async function PartnerCalculatorPage() {
+export default async function PartnerCalculatorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ price?: string; deviceType?: string }>;
+}) {
   // ผ่าน guardPartnerAccess ใน layout.tsx มาแล้ว — ที่นี่แค่ดึง session มาแสดงผลบน SiteHeader
-  const session = await auth();
+  const [session, params] = await Promise.all([auth(), searchParams]);
+  const rawPrice = params.price?.trim().replace(/,/g, "") ?? "";
+  const parsedPrice = Number(rawPrice);
+  const initialPrice =
+    rawPrice !== "" && Number.isFinite(parsedPrice) && parsedPrice > 0
+      ? String(parsedPrice)
+      : "";
+  const initialDeviceType = params.deviceType === "used" ? "used" : "new";
 
   return (
     <>
@@ -62,7 +73,10 @@ export default async function PartnerCalculatorPage() {
           </div>
 
           <div className="mt-10 print:mt-0">
-            <InstallmentCalculator />
+            <InstallmentCalculator
+              initialPrice={initialPrice}
+              initialDeviceType={initialDeviceType}
+            />
           </div>
 
           <ul className="mt-10 grid gap-y-5 rounded-card bg-canvas p-6 shadow-soft ring-1 ring-hairline/70 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-0 sm:p-8 print:hidden">

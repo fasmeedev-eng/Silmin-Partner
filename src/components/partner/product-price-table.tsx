@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { Calculator, Search } from "lucide-react";
 import { controlBase } from "@/components/ui/form-fields";
 import { formatBaht, type PartnerProductView } from "@/lib/pricing/schema";
 
@@ -110,7 +111,7 @@ export function ProductPriceTable({ rows }: { rows: PartnerProductView[] }) {
         ) : (
           // ตารางเลื่อนแนวนอนในกล่องของตัวเอง หน้าเว็บทั้งหน้าต้องไม่เลื่อนตาม
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] border-collapse text-left">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-divider-soft bg-pearl/60">
                   {[
@@ -120,6 +121,7 @@ export function ProductPriceTable({ rows }: { rows: PartnerProductView[] }) {
                     "ความจุ",
                     "ราคาจัด",
                     "สามารถบวกเพิ่มได้",
+                    "คำนวณผ่อน",
                   ].map((head) => (
                     <th
                       key={head}
@@ -132,46 +134,70 @@ export function ProductPriceTable({ rows }: { rows: PartnerProductView[] }) {
                 </tr>
               </thead>
               <tbody>
-                {visible.map((row, index) => (
-                  <tr
-                    key={row.id}
-                    className="border-b border-divider-soft transition-colors last:border-b-0 hover:bg-pearl/70"
-                  >
-                    <td className="whitespace-nowrap px-4 py-4 align-middle text-caption tabular-nums text-ink-48">
-                      {index + 1}
-                    </td>
+                {visible.map((row, index) => {
+                  const calcParams = new URLSearchParams();
+                  if (row.arrangedPrice > 0) {
+                    calcParams.set("price", String(row.arrangedPrice));
+                  }
+                  if (/มือ\s*2/.test(row.categoryName)) {
+                    calcParams.set("deviceType", "used");
+                  }
+                  const calcQuery = calcParams.toString();
+                  const calcHref = calcQuery
+                    ? `/partner/calculator?${calcQuery}`
+                    : "/partner/calculator";
 
-                    <td className="px-4 py-4 align-middle">
-                      <span className="block text-caption font-semibold text-ink">{row.name}</span>
-                    </td>
+                  return (
+                    <tr
+                      key={row.id}
+                      className="border-b border-divider-soft transition-colors last:border-b-0 hover:bg-pearl/70"
+                    >
+                      <td className="whitespace-nowrap px-4 py-4 align-middle text-caption tabular-nums text-ink-48">
+                        {index + 1}
+                      </td>
 
-                    <td className="px-4 py-4 align-middle text-caption text-ink-80">
-                      {row.categoryName || "—"}
-                    </td>
+                      <td className="px-4 py-4 align-middle">
+                        <span className="block text-caption font-semibold text-ink">{row.name}</span>
+                      </td>
 
-                    <td className="whitespace-nowrap px-4 py-4 align-middle text-caption text-ink-80">
-                      {row.capacity}
-                    </td>
+                      <td className="px-4 py-4 align-middle text-caption text-ink-80">
+                        {row.categoryName || "—"}
+                      </td>
 
-                    <td className="whitespace-nowrap px-4 py-4 align-middle text-caption font-semibold tabular-nums text-ink">
-                      {formatBaht(row.arrangedPrice)}
-                    </td>
+                      <td className="whitespace-nowrap px-4 py-4 align-middle text-caption text-ink-80">
+                        {row.capacity}
+                      </td>
 
-                    <td className="whitespace-nowrap px-4 py-4 align-middle">
-                      {row.addon.status === "over" ? (
-                        <span className="text-caption text-ink-48">บวกเพิ่มไม่ได้</span>
-                      ) : (
-                        <span className="text-caption text-ink-80">
-                          ไม่เกิน{" "}
-                          <span className="font-semibold tabular-nums text-ink">
-                            {formatBaht(row.addon.maxLimit)}
-                          </span>{" "}
-                          <span className="text-fine text-ink-48">บาท</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      <td className="whitespace-nowrap px-4 py-4 align-middle text-caption font-semibold tabular-nums text-ink">
+                        {formatBaht(row.arrangedPrice)}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        {row.addon.status === "over" ? (
+                          <span className="text-caption text-ink-48">บวกเพิ่มไม่ได้</span>
+                        ) : (
+                          <span className="text-caption text-ink-80">
+                            ไม่เกิน{" "}
+                            <span className="font-semibold tabular-nums text-ink">
+                              {formatBaht(row.addon.maxLimit)}
+                            </span>{" "}
+                            <span className="text-fine text-ink-48">บาท</span>
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <Link
+                          href={calcHref}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-btn bg-brand px-4 text-caption font-semibold text-on-brand shadow-soft transition-all hover:-translate-y-0.5 hover:bg-brand-hover hover:shadow-lift motion-reduce:hover:translate-y-0"
+                        >
+                          <Calculator aria-hidden className="size-4" />
+                          คำนวณ
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

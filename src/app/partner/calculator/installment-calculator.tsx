@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, HandCoins, Lightbulb, Printer, Wallet } from "lucide-react";
 import { Field, RadioGroup, TextInput } from "@/components/ui/form-fields";
 import type { Option } from "@/lib/application/options";
@@ -13,8 +13,11 @@ import type { Option } from "@/lib/application/options";
  */
 const PARTNER_COMMISSION_RATE_PERCENT = 10;
 
+/** ค่าธรรมเนียมทำสัญญาที่หักจากยอดที่ร้านค้าได้รับต่อรายการ */
+const CONTRACT_FEE_BAHT = 100;
+
 /** เปอร์เซ็นต์ดาวน์ที่ใช้บ่อยหน้าร้าน — กดทีเดียวแทนการพิมพ์ทั้งสองช่อง */
-const QUICK_DOWN_PERCENTS = [0, 10, 20, 30, 40] as const;
+const QUICK_DOWN_PERCENTS = [20, 30, 40] as const;
 
 const baht = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 });
 
@@ -64,6 +67,17 @@ interface InstallmentResult {
   monthlyPayment: number;
 }
 
+/**
+ * ปัดค่างวดต่อเดือนเป็นหลัก 10:
+ * เศษหลักหน่วยตั้งแต่ 5 ขึ้นไป (>= 5) ปัดขึ้น, น้อยกว่า 5 (< 5) ปัดลง
+ */
+function roundToNearestTen(value: number): number {
+  if (value <= 0) return 0;
+  const remainder = value % 10;
+  const base = value - remainder;
+  return remainder >= 5 - 1e-9 ? base + 10 : base;
+}
+
 function calculateInstallment({
   salePrice,
   downPayment,
@@ -80,7 +94,8 @@ function calculateInstallment({
   const profitRatePercent = rates[months] ?? 0;
   const profitAmount = financedAmount * (profitRatePercent / 100);
   const totalInstallment = financedAmount + profitAmount;
-  const monthlyPayment = months > 0 ? totalInstallment / months : 0;
+  const rawMonthlyPayment = months > 0 ? totalInstallment / months : 0;
+  const monthlyPayment = roundToNearestTen(rawMonthlyPayment);
 
   return { financedAmount, profitRatePercent, profitAmount, totalInstallment, monthlyPayment };
 }
@@ -96,12 +111,25 @@ function formatShopBaht(value: number): string {
   return Number.isInteger(rounded) ? baht.format(rounded) : bahtDecimal.format(rounded);
 }
 
-export function InstallmentCalculator() {
-  const [price, setPrice] = useState("");
+export function InstallmentCalculator({
+  initialPrice = "",
+  initialDeviceType = "new",
+}: {
+  initialPrice?: string;
+  initialDeviceType?: DeviceType;
+} = {}) {
+  const [price, setPrice] = useState(initialPrice);
   const [downAmount, setDownAmount] = useState("");
   const [downPercent, setDownPercent] = useState("");
   const [copied, setCopied] = useState(false);
-  const [deviceType, setDeviceType] = useState<DeviceType>("new");
+  const [deviceType, setDeviceType] = useState<DeviceType>(initialDeviceType);
+
+  useEffect(() => {
+    setPrice(initialPrice);
+    setDownAmount("");
+    setDownPercent("");
+    setDeviceType(initialDeviceType);
+  }, [initialPrice, initialDeviceType]);
 
   const priceNum = Number(price) || 0;
   const downAmountNum = Number(downAmount) || 0;
@@ -147,9 +175,9 @@ export function InstallmentCalculator() {
     const result = calculateInstallment({ salePrice: priceNum, downPayment: downAmountNum, deviceType, months });
     return { months, profitRatePercent: result.profitRatePercent, monthly: result.monthlyPayment };
   });
-  // แผนที่อัตรากำไรต่ำที่สุด = ประหยัดที่สุดสำหรับลูกค้า
-  const cheapestRate = Math.min(...rows.map((r) => r.profitRatePercent));
   const commission = Math.round(financed * (PARTNER_COMMISSION_RATE_PERCENT / 100));
+  const merchantReceived = financed + commission;
+  const netTransfer = canCalculate ? Math.max(merchantReceived - CONTRACT_FEE_BAHT, 0) : 0;
 
   const handleCopy = async () => {
     const lines = [
@@ -287,18 +315,63 @@ export function InstallmentCalculator() {
             </span>
           </div>
 
-          {/* ค่าคอมของร้าน — ไฮไลต์ด้วยพื้นทองอ่อน (ต่างจากยอดจัดไฟแนนซ์ที่พื้น pearl เฉย ๆ)
-              ให้เห็นเด่นตั้งแต่ตอนกำลังกรอก ไม่ต้องเลื่อนตาไปดูฝั่งผลลัพธ์ การ์ดนี้ทั้งใบ print:hidden
-              อยู่แล้ว (ห่อจากข้างนอก) จึงไม่หลุดไปอยู่ในเอกสารที่พิมพ์ให้ลูกค้า */}
-          <div className="flex items-center justify-between gap-4 rounded-input bg-gold-soft px-4 py-3.5 ring-1 ring-gold/25 ring-inset">
-            <span className="flex items-center gap-2 text-caption font-medium text-gold-ink">
-              <HandCoins aria-hidden className="size-4 shrink-0" strokeWidth={1.9} />
-              ค่าคอมมิชชั่นร้าน ({PARTNER_COMMISSION_RATE_PERCENT}% ของยอดจัดไฟแนนซ์)
-            </span>
-            <span className="text-body font-bold tabular-nums text-gold-ink">
-              {baht.format(commission)} บาท
-            </span>
-          </div>
+          {/* สรุปยอดร้านค้า — แสดงเฉพาะฝั่งร้าน (การ์ดนี้ทั้งใบ print:hidden อยู่แล้วและไม่รวมในข้อความคัดลอก)
+              แยกขั้นตอนคำนวณให้ร้านเห็นชัดเจนตั้งแต่โบนัส 10% ยอดรวม ไปจนถึงหักค่าทำสัญญาเหลือยอดโอนสุทธิ */}
+          <section
+            aria-label="สรุปยอดร้านค้า (Merchant Summary)"
+            className="overflow-hidden rounded-input bg-gold-soft/70 ring-1 ring-gold/30 ring-inset"
+          >
+            <div className="flex items-center gap-2 border-b border-gold/25 px-4 py-3">
+              <HandCoins aria-hidden className="size-4 shrink-0 text-gold-ink" strokeWidth={1.9} />
+              <h3 className="text-caption font-semibold text-ink">
+                สรุปยอดร้านค้า (Merchant Summary)
+              </h3>
+            </div>
+
+            <dl className="divide-y divide-gold/20 px-4 text-caption">
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <div>
+                  <dt className="font-medium text-ink-80">
+                    โบนัสค่าคอมมิชชั่น ({PARTNER_COMMISSION_RATE_PERCENT}%)
+                  </dt>
+                  <dd className="text-fine text-ink-48">
+                    {PARTNER_COMMISSION_RATE_PERCENT}% จากยอดจัดไฟแนนซ์
+                  </dd>
+                </div>
+                <dd className="shrink-0 font-semibold tabular-nums text-gold-ink">
+                  +{baht.format(commission)} บาท
+                </dd>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <div>
+                  <dt className="font-medium text-ink-80">ยอดที่ร้านค้าได้รับ</dt>
+                  <dd className="text-fine text-ink-48">
+                    ยอดจัดไฟแนนซ์ + {PARTNER_COMMISSION_RATE_PERCENT}%
+                  </dd>
+                </div>
+                <dd className="shrink-0 font-semibold tabular-nums text-ink">
+                  {baht.format(merchantReceived)} บาท
+                </dd>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-4 py-3">
+                <dt className="font-medium text-ink-80">ค่าทำสัญญา</dt>
+                <dd className="shrink-0 font-semibold tabular-nums text-danger-ink">
+                  -{baht.format(CONTRACT_FEE_BAHT)} บาท
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex items-center justify-between gap-4 border-t border-gold/30 bg-gold/25 px-4 py-3.5">
+              <span className="text-caption font-semibold text-ink">
+                ยอดโอนสุทธิ (Net Transfer)
+              </span>
+              <span className="text-lead font-bold tabular-nums text-ink">
+                {baht.format(netTransfer)} บาท
+              </span>
+            </div>
+          </section>
         </div>
 
         <p className="mt-6 flex items-start gap-2.5 rounded-input bg-gold-soft p-4 text-fine leading-[1.7] text-gold-ink ring-1 ring-gold/20 ring-inset">
