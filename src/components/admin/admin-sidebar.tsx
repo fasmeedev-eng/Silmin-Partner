@@ -9,6 +9,7 @@ import {
   Layers,
   LayoutDashboard,
   Menu,
+  Percent,
   ShieldCheck,
   Smartphone,
   Tags,
@@ -56,6 +57,7 @@ const ITEMS: readonly NavItem[] = [
       },
     ],
   },
+  { href: "/admin/profit-rates", label: "จัดการ % กำไร", icon: Percent, adminOnly: true, badge: false },
   { href: "/admin/users", label: "ผู้ใช้และบทบาท", icon: Users, adminOnly: true, badge: false },
   { href: "/admin/permissions", label: "สิทธิ์พนักงาน", icon: ShieldCheck, adminOnly: true, badge: false },
 ];

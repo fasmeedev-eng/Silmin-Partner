@@ -4,6 +4,13 @@ import { useEffect, useState } from "react";
 import { Check, Copy, HandCoins, Lightbulb, Printer, Wallet } from "lucide-react";
 import { Field, RadioGroup, TextInput } from "@/components/ui/form-fields";
 import type { Option } from "@/lib/application/options";
+import {
+  DEFAULT_INSTALLMENT_CONFIG,
+  calculateInstallment,
+  getActiveMonths,
+  type DeviceType,
+  type InstallmentConfig,
+} from "@/lib/pricing/profit-rates";
 
 /**
  * ค่าคอมมิชชั่นที่ร้านพาร์ทเนอร์ได้รับ — 10% ของยอดจัดไฟแนนซ์ (ราคา − เงินดาวน์) เท่านั้น
@@ -23,82 +30,15 @@ const baht = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 });
 
 /**
  * ══════════════════════════════════════════════════════════════════════════
- * สูตรผ่อนมือถือของร้าน — ใช้คำนวณตารางยอดผ่อนทั้งตาราง (แทนที่สูตร add-on เดิม)
- *
- * ยอดจัด        = ราคาขาย - เงินดาวน์
- * กำไร          = ยอดจัด × อัตรากำไร (ตามประเภทเครื่อง + จำนวนงวด)
- * ยอดผ่อนรวม    = ยอดจัด + กำไร
- * ค่างวดต่อเดือน = ยอดผ่อนรวม ÷ จำนวนงวด
- *
- * อัตรากำไรเก็บเป็น configuration แยกตามประเภทเครื่อง ไม่ hardcode กระจายในโค้ด
+ * สูตรผ่อนมือถือของร้าน — ดึง % กำไรจากฐานข้อมูล (ปรับได้จากหลังบ้านที่ /admin/profit-rates)
+ * และใช้สูตรกลางจาก @/lib/pricing/profit-rates
  * คนละสูตรกับค่าคอมมิชชั่นร้านด้านบน — ห้ามนำมารวมกัน
  * ══════════════════════════════════════════════════════════════════════════
  */
-type DeviceType = "new" | "used";
-
-const INSTALLMENT_MONTHS = [3, 6, 10, 12, 15] as const;
-
-const NEW_DEVICE_PROFIT_RATES: Record<number, number> = {
-  3: 50,
-  6: 70,
-  10: 80,
-  12: 90,
-  15: 100,
-};
-
-const USED_DEVICE_PROFIT_RATES: Record<number, number> = {
-  3: 60,
-  6: 75,
-  10: 85,
-  12: 95,
-  15: 105,
-};
-
 const DEVICE_TYPE_OPTIONS: readonly Option[] = [
   { value: "new", label: "มือ 1" },
   { value: "used", label: "มือ 2" },
 ];
-
-interface InstallmentResult {
-  financedAmount: number;
-  profitRatePercent: number;
-  profitAmount: number;
-  totalInstallment: number;
-  monthlyPayment: number;
-}
-
-/**
- * ปัดค่างวดต่อเดือนเป็นหลัก 10:
- * เศษหลักหน่วยตั้งแต่ 5 ขึ้นไป (>= 5) ปัดขึ้น, น้อยกว่า 5 (< 5) ปัดลง
- */
-function roundToNearestTen(value: number): number {
-  if (value <= 0) return 0;
-  const remainder = value % 10;
-  const base = value - remainder;
-  return remainder >= 5 - 1e-9 ? base + 10 : base;
-}
-
-function calculateInstallment({
-  salePrice,
-  downPayment,
-  deviceType,
-  months,
-}: {
-  salePrice: number;
-  downPayment: number;
-  deviceType: DeviceType;
-  months: number;
-}): InstallmentResult {
-  const financedAmount = Math.max(salePrice - downPayment, 0);
-  const rates = deviceType === "new" ? NEW_DEVICE_PROFIT_RATES : USED_DEVICE_PROFIT_RATES;
-  const profitRatePercent = rates[months] ?? 0;
-  const profitAmount = financedAmount * (profitRatePercent / 100);
-  const totalInstallment = financedAmount + profitAmount;
-  const rawMonthlyPayment = months > 0 ? totalInstallment / months : 0;
-  const monthlyPayment = roundToNearestTen(rawMonthlyPayment);
-
-  return { financedAmount, profitRatePercent, profitAmount, totalInstallment, monthlyPayment };
-}
 
 /** แสดงทศนิยม 2 ตำแหน่งเฉพาะเมื่อมีเศษจริง — จำนวนเต็มยังคงแสดงแบบเดิมไม่มี .00 ห้อยท้าย */
 const bahtDecimal = new Intl.NumberFormat("th-TH", {
@@ -114,9 +54,11 @@ function formatShopBaht(value: number): string {
 export function InstallmentCalculator({
   initialPrice = "",
   initialDeviceType = "new",
+  installmentConfig = DEFAULT_INSTALLMENT_CONFIG,
 }: {
   initialPrice?: string;
   initialDeviceType?: DeviceType;
+  installmentConfig?: InstallmentConfig;
 } = {}) {
   const [price, setPrice] = useState(initialPrice);
   const [downAmount, setDownAmount] = useState("");
@@ -171,8 +113,15 @@ export function InstallmentCalculator({
   const canCalculate = priceNum > 0 && financed > 0;
   const downPercentDisplay = priceNum > 0 ? (Number(downPercent) || 0).toFixed(2) : "0";
 
-  const rows = INSTALLMENT_MONTHS.map((months) => {
-    const result = calculateInstallment({ salePrice: priceNum, downPayment: downAmountNum, deviceType, months });
+  const activeMonths = getActiveMonths(installmentConfig.enabled, deviceType);
+  const rows = activeMonths.map((months) => {
+    const result = calculateInstallment({
+      salePrice: priceNum,
+      downPayment: downAmountNum,
+      deviceType,
+      months,
+      profitRates: installmentConfig.rates,
+    });
     return { months, profitRatePercent: result.profitRatePercent, monthly: result.monthlyPayment };
   });
   const commission = Math.round(financed * (PARTNER_COMMISSION_RATE_PERCENT / 100));

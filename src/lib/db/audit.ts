@@ -9,7 +9,7 @@ import { getDb } from "./mongo";
 export interface AdminAuditEntry {
   actorUserId: string;
   actorEmail: string;
-  action: "role_changed" | "active_changed" | "permissions_changed";
+  action: "role_changed" | "active_changed" | "permissions_changed" | "profit_rates_changed";
   /** อีเมลของคนที่ถูกกระทำ — ว่างไว้ถ้าเป็นการตั้งค่าระดับระบบ */
   targetEmail?: string;
   detail: string;

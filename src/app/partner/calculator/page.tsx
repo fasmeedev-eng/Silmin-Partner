@@ -2,36 +2,46 @@ import { Headset, ShieldCheck, Zap } from "lucide-react";
 import { auth } from "@/auth";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { guardPartnerAccess } from "@/lib/auth/guard";
+import { getInstallmentConfig } from "@/lib/db/profit-rates";
+import { getMaxEnabledMonth } from "@/lib/pricing/profit-rates";
 import { InstallmentCalculator } from "./installment-calculator";
 import { CalculatorHeroArt } from "./calculator-hero-art";
 
 export const metadata = { title: "คำนวณผ่อนมือถือ" };
-
-const TRUST_ITEMS = [
-  {
-    icon: ShieldCheck,
-    title: "ปลอดภัย มั่นใจได้",
-    detail: "ข้อมูลลูกค้าปลอดภัย 100% ตามมาตรฐานบริษัท",
-  },
-  {
-    icon: Zap,
-    title: "อนุมัติไว ผ่อนสบาย",
-    detail: "รู้ผลอนุมัติไว ผ่อนสบาย ๆ นานสูงสุด 12 เดือน",
-  },
-  {
-    icon: Headset,
-    title: "ดูแลทุกขั้นตอน",
-    detail: "ทีมงานช่วยให้คำแนะนำตลอดการผ่อนชำระ",
-  },
-] as const;
 
 export default async function PartnerCalculatorPage({
   searchParams,
 }: {
   searchParams: Promise<{ price?: string; deviceType?: string }>;
 }) {
-  // ผ่าน guardPartnerAccess ใน layout.tsx มาแล้ว — ที่นี่แค่ดึง session มาแสดงผลบน SiteHeader
-  const [session, params] = await Promise.all([auth(), searchParams]);
+  // ตรวจสิทธิ์ซ้ำก่อนอ่านฐานข้อมูล (เหตุผลเดียวกับ /partner/products — กันข้อมูลติดไปกับ RSC payload)
+  const guard = await guardPartnerAccess();
+  if (!guard.allowed) return null;
+
+  const [session, params, installmentConfig] = await Promise.all([
+    auth(),
+    searchParams,
+    getInstallmentConfig(),
+  ]);
+  const maxMonth = getMaxEnabledMonth(installmentConfig.enabled);
+  const trustItems = [
+    {
+      icon: ShieldCheck,
+      title: "ปลอดภัย มั่นใจได้",
+      detail: "ข้อมูลลูกค้าปลอดภัย 100% ตามมาตรฐานบริษัท",
+    },
+    {
+      icon: Zap,
+      title: "อนุมัติไว ผ่อนสบาย",
+      detail: `รู้ผลอนุมัติไว ผ่อนสบาย ๆ นานสูงสุด ${maxMonth} เดือน`,
+    },
+    {
+      icon: Headset,
+      title: "ดูแลทุกขั้นตอน",
+      detail: "ทีมงานช่วยให้คำแนะนำตลอดการผ่อนชำระ",
+    },
+  ] as const;
   const rawPrice = params.price?.trim().replace(/,/g, "") ?? "";
   const parsedPrice = Number(rawPrice);
   const initialPrice =
@@ -76,11 +86,12 @@ export default async function PartnerCalculatorPage({
             <InstallmentCalculator
               initialPrice={initialPrice}
               initialDeviceType={initialDeviceType}
+              installmentConfig={installmentConfig}
             />
           </div>
 
           <ul className="mt-10 grid gap-y-5 rounded-card bg-canvas p-6 shadow-soft ring-1 ring-hairline/70 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-0 sm:p-8 print:hidden">
-            {TRUST_ITEMS.map(({ icon: Icon, title, detail }, index) => (
+            {trustItems.map(({ icon: Icon, title, detail }, index) => (
               <li
                 key={title}
                 className={`flex items-start gap-4 ${
